@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased - xxxx-xx-xx
+- Fix a save leasing its thread a connection until the thread ends. `save`/`save!`, the unique index lookup and the foreign key lookup asked the model for `connection`, which since Rails 7.2 leases one to the calling thread; a thread with no executor of its own (a worker or heartbeat thread) kept it for as long as it lived, and `with_connection` around the save could not give it back. They now borrow it (`Model.transaction`, `Model.with_connection`)
 
 ## [2.1.3] - 2026-11-09
 - Fix `db_belongs_to` raising `ActiveRecord::InvalidForeignKey` on PostgreSQL when the table the key is on has row-level security. PostgreSQL omits the `Key (...)=(...)` values from the violation there, `Key is not present in table "companies"`, so the columns are now read from the constraint the message names
