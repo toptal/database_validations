@@ -36,7 +36,9 @@ module DatabaseValidations
     end
 
     def foreign_key_named(instance, name)
-      name && instance.class.connection.foreign_keys(instance.class.table_name).find { |key| key.name == name }
+      name && instance.class.with_connection do |connection|
+        connection.foreign_keys(instance.class.table_name).find { |key| key.name == name }
+      end
     end
 
     def process(validate, instance, error, key_types)
