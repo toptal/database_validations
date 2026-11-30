@@ -60,4 +60,24 @@ RSpec.describe '.db_belongs_to with PostgreSQL row-level security' do
   it 'raises RecordInvalid from the bang methods' do
     expect { klass.create!(rls_parent_id: -1) }.to raise_error(ActiveRecord::RecordInvalid)
   end
+
+  # The constraint is found by its name (`Rescuer.foreign_key_named`), which asked the model for `connection` and so
+  # leased the thread one until the thread ended.
+  it 'leaves a thread that saves under the policy holding no connection' do
+    pool = ActiveRecord::Base.connection_pool
+
+    errors, leased = Thread.new do
+      record = klass.new(rls_parent_id: -1)
+      pool.with_connection do |own|
+        own.execute("SET ROLE #{role}")
+        record.save
+      ensure
+        own.execute('RESET ROLE')
+      end
+      [record.errors.details, pool.active_connection?]
+    end.value
+
+    expect(errors).to eq(rls_parent: [{ error: :blank }])
+    expect(leased).to be_falsey
+  end
 end
